@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the preprint below."
+title: "When Local Correctness Is Not Enough: Formalising Security Invariant Violations in Distributed RBAC Systems"
+abstract: >-
+  Formal specification, concurrency violation traces, and a TLC-equivalent
+  BFS model checker for three security invariants (Role-Permission Separation,
+  Transaction Atomicity Under Revocation, API Gateway Policy Consistency) that
+  hold per-service but break under cross-service concurrency in a distributed
+  RBAC and transaction system.
+type: software
+authors:
+  - family-names: Batham
+    given-names: Utkarsh Deepak
+    affiliation: ITM Vocational University
+license: MIT
+date-released: "2026-05-09"
+repository-code: "https://github.com/UTKARSH698/security-invariants-rbac"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.20099386
+    description: "Zenodo preprint (v1)"
+preferred-citation:
+  type: article
+  title: "When Local Correctness Is Not Enough: Formalising Security Invariant Violations in Distributed RBAC Systems"
+  authors:
+    - family-names: Batham
+      given-names: Utkarsh Deepak
+  year: 2026
+  doi: 10.5281/zenodo.20099386
+  publisher:
+    name: Zenodo

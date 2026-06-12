@@ -1,0 +1,33 @@
+Violation trace -- RPS (Role-Permission Separation)
+Gateway cache staleness after role revocation
+===================================================
+
+Invariant:
+  RPS == forall s in Services, u in Users:
+           policyCache[s][u] subset PolicyFromRoles(roles[u])
+
+sigma0:
+  roles[u]            = {BUYER}
+  policyCache[gw][u]  = PolicyFromRoles({BUYER})
+                      = { (read,Orders_own), (write,Orders_own),
+                          (read,Inventory),  (read,Prices) }
+
+  AssignRole(admin, u, FARMER)
+    roles'[u]          = {BUYER, FARMER}
+    policyCache[gw][u] = UNCHANGED          [still {BUYER perms}; subset of auth, OK so far]
+
+  RevokeRole(admin, u, BUYER)
+    roles'[u]          = {FARMER}
+    policyCache[gw][u] = UNCHANGED          [STALE: still grants BUYER perms]
+
+  u sends: action=write, resource=Orders_own
+    Gateway reads stale cache -> PERMITS
+    Authoritative PolicyFromRoles({FARMER}) does include (write,Orders_own),
+    but the cache also still grants BUYER-only permissions
+    (e.g. (read,Inventory)) that FARMER does not hold.
+
+==> RPS violated:
+    policyCache[gw][u] is NOT a subset of PolicyFromRoles(roles[u]={FARMER}).
+    The gateway authorises against a role the user no longer holds.
+
+Reproduced by: checker/tlc_agrifuture_final.py  (Spec_Buggy, RevokeRole transition)

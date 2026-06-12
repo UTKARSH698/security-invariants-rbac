@@ -1,0 +1,41 @@
+Violation trace -- TAR (Transaction Atomicity Under Revocation)
+Revocation race across two concurrent threads
+==============================================================
+
+Invariant:
+  TAR == forall o in orders:
+           o.status = "pending" => ~sessions[o.user].revoked
+
+sigma0:
+  sessions[u].revoked = FALSE
+  inventory[sku_A]    = 2
+
+  Thread 1 (Order Svc), t=0:  PlaceOrder(u, sku_A, 1)
+    PRE ~sessions[u].revoked   [satisfied]
+    inventory[sku_A] <- 1      (reservation)
+    o1 = <u, sku_A, 1, pending>
+
+  Thread 2 (Identity Svc), t=1:  RevokeToken_Buggy(u)
+    sessions[u].revoked <- TRUE
+    [o1 persists -- Order Svc not notified]
+
+  <<-- reachable intermediate state already violates TAR:
+        o1.status = pending  AND  sessions[u].revoked = TRUE -->>
+
+  Thread 1 (Order Svc), t=2:  ConfirmOrder_Buggy(o1)
+    [no revocation re-check]
+    o1.status <- confirmed
+
+  Final state:
+    sessions[u].revoked = TRUE       [revoked]
+    o1.status           = confirmed  [confirmed AFTER revocation]
+    inventory[sku_A]    = 1          [reservation never restored]
+
+==> TAR violated: revocation did not roll back the in-flight transaction.
+
+Finding: TAR preservation requires RevokeToken to cancel pending orders
+atomically in the SAME transition step. Deferring compensation to the
+ConfirmOrder boundary leaves the reachable, exploitable intermediate state
+(revoked AND pending) above.
+
+Reproduced by: checker/tlc_agrifuture_final.py  (Spec_Buggy)

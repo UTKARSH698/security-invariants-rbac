@@ -1,0 +1,54 @@
+
+AgriFuture Security Model Checker v2 (TLC-equivalent BFS)
+Module: AgriFutureSecurity
+Users=['u0', 'u1'], Roles=['ADMIN', 'BUYER', 'FARMER'], Services=['gateway'], SKUs=['sku_A']
+InitStock=2, MaxQty=1
+
+================================================================
+  Spec_Buggy (expect RPS, TAR, APC violated)
+================================================================
+  States explored  : 188,160  (188,160 distinct)
+  Time             : 34.349s
+  Exploration      : COMPLETE
+
+  RESULT >>> VIOLATIONS FOUND (3)
+    x  I1 - RPS (Gateway cache <= authoritative)
+         cache[gateway][u0] grants {'write_Users', 'write_Inventory', 'read_Users', 'read_Orders', 'read_Inventory', 'delete_Users', 'write_Orders', 'delete_Orders'} beyond authoritative set() (roles[u0]=set())
+    x  I3 - APC (No stale grant after role downgrade)
+         cache[gateway][u0] grants {'write_Users', 'write_Inventory', 'read_Users', 'read_Orders', 'read_Inventory', 'delete_Users', 'write_Orders', 'delete_Orders'} beyond authoritative set() (roles[u0]=set())
+    x  I2 - TAR (No pending order for revoked user)
+         u0 revoked but has PENDING order (sku=sku_A, qty=1)
+
+================================================================
+  Spec_Fixed (expect no violations)
+================================================================
+  States explored  : 4,928  (4,928 distinct)
+  Time             : 0.803s
+  Exploration      : COMPLETE
+
+  RESULT >>> NO VIOLATIONS
+    v  TypeInvariant
+    v  I1 - RPS (Gateway cache <= authoritative)
+    v  I2 - TAR (No pending order for revoked user)
+    v  I3 - APC (No stale grant after role downgrade)
+
+================================================================
+  FINAL RESULT
+================================================================
+  Spec_Buggy : VIOLATIONS FOUND | 188,160 states (188,160 distinct)
+               x I1 - RPS (Gateway cache <= authoritative)
+               x I3 - APC (No stale grant after role downgrade)
+               x I2 - TAR (No pending order for revoked user)
+  Spec_Fixed : NO VIOLATIONS | 4,928 states (4,928 distinct)
+
+  VERIFIED: Spec_Fixed satisfies
+    TypeInvariant /\ RPS /\ TAR /\ APC
+  across all 4,928 reachable states (complete exploration).
+
+  Findings:
+   * RPS/APC: a gateway that caches a user's authorisation must
+     synchronously invalidate on role removal; deferred (TTL)
+     sync leaves an exploitable stale-grant window.
+   * TAR: revocation must atomically cancel pending orders;
+     deferred compensation at ConfirmOrder is too late.
+

@@ -1,0 +1,35 @@
+Violation trace -- APC (API Gateway Policy Consistency)
+Role downgrade with deferred cache sync (TTL window)
+======================================================
+
+Invariant:
+  APC == forall s in Services, u in Users:
+           policyCache[s][u] subset PolicyFromRoles(roles[u])
+
+(APC shares RPS's predicate but is reached by a distinct transition:
+ downgrade from ADMIN rather than revocation of one of several roles.)
+
+sigma0:
+  roles[u]            = {ADMIN}
+  policyCache[gw][u]  = PolicyFromRoles({ADMIN})
+                      = full admin permissions
+                        (incl. (delete,Users), (delete,Orders), ...)
+
+  DemoteUser(admin, u)            [= RevokeRole(ADMIN); optionally AssignRole(BUYER)]
+    roles'[u]          = {}        (or {BUYER})
+    policyCache[gw][u] = NOT updated   [300 s TTL -- stale]
+
+  u sends: action=delete, resource=Users
+    Gateway reads stale cache (still grants ADMIN perms) -> PERMITS
+    Authoritative PolicyFromRoles(roles[u]) does NOT include (delete,Users)
+
+==> APC violated:
+    policyCache[gw][u] grants {(delete,Users), (delete,Orders), ...} that the
+    user's current role set does not. A demoted administrator retains
+    effective admin access until the cache expires.
+
+This is the concrete witness the checker reports first in Spec_Buggy:
+    cache[gateway][u0] grants full admin permissions beyond authoritative {}
+    (roles[u0] = {})
+
+Reproduced by: checker/tlc_agrifuture_final.py  (Spec_Buggy, RevokeRole ADMIN)

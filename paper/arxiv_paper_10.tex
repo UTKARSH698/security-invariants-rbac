@@ -1,0 +1,782 @@
+\documentclass[11pt,a4paper]{article}
+
+% ── Packages ─────────────────────────────────────────────────────
+\usepackage{cmap}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[protrusion=false,expansion=false]{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{authblk}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{array}
+
+% ── Colours ──────────────────────────────────────────────────────
+\definecolor{navy}{RGB}{26,60,94}
+\definecolor{linkblue}{RGB}{46,117,182}
+\definecolor{codebg}{RGB}{245,247,250}
+\definecolor{codefg}{RGB}{22,22,44}
+\definecolor{ruleblue}{RGB}{46,117,182}
+
+% ── Hyperref ─────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  citecolor=navy,
+  urlcolor=linkblue,
+  pdftitle={When Local Correctness Is Not Enough: Formalising Security Invariant Violations in Distributed RBAC Systems},
+  pdfauthor={Utkarsh Deepak Batham},
+  pdfkeywords={security invariants, distributed systems, RBAC, TLA+, cloud security posture management, formal verification}
+}
+
+% ── Section formatting ───────────────────────────────────────────
+\titleformat{\section}{\large\bfseries\color{navy}}{\thesection}{0.8em}{}[\color{ruleblue}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.7em}{}
+\titlespacing{\section}{0pt}{16pt}{6pt}
+\titlespacing{\subsection}{0pt}{10pt}{4pt}
+
+% ── Code listings ─────────────────────────────────────────────────
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small\color{codefg},
+  breaklines=true,
+  frame=single,
+  framerule=0.5pt,
+  rulecolor=\color{linkblue!40},
+  xleftmargin=8pt,
+  xrightmargin=8pt,
+  aboveskip=8pt,
+  belowskip=8pt,
+  keepspaces=true,
+  showstringspaces=false,
+  columns=flexible,
+  lineskip=1.5pt,
+  escapeinside={(*}{*)},
+}
+
+% ── Theorem environments ─────────────────────────────────────────
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{Invariant}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{finding}{Finding}
+
+% ── Violation trace boxes ─────────────────────────────────────────
+\tcbuselibrary{breakable,skins}
+\newtcolorbox{tracebox}[1]{
+  colback=codebg,
+  colframe=linkblue!50,
+  coltitle=navy,
+  fonttitle=\small\bfseries,
+  title=#1,
+  breakable,
+  left=8pt, right=8pt, top=5pt, bottom=5pt,
+  fontupper=\ttfamily\small,
+}
+
+% ── Page style ────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{navy}\textit{Batham --- Security Invariants in Distributed RBAC Systems}}
+\fancyhead[R]{\small\color{navy}Zenodo preprint, May 2026}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+
+% ── Macros ────────────────────────────────────────────────────────
+\newcommand{\tlaplus}{TLA\textsuperscript{+}}
+\newcommand{\RPS}{\textsc{RPS}}
+\newcommand{\TAR}{\textsc{TAR}}
+\newcommand{\APC}{\textsc{APC}}
+\newcommand{\CSPM}{\textsc{CSPM}}
+\newcommand{\PDP}{\textsc{PDP}}
+\newcommand{\RBAC}{\textsc{RBAC}}
+\newcommand{\JWT}{\textsc{JWT}}
+\newcommand{\pf}[1]{\textit{PolicyFromRoles}(#1)}
+\newcommand{\pc}[1]{\textit{PolicyCache}[#1]}
+
+% ═════════════════════════════════════════════════════════════════
+\begin{document}
+\frenchspacing
+\tolerance=800
+\emergencystretch=3em
+
+\title{%
+  \vspace{-0.4cm}
+  \LARGE\textbf{When Local Correctness Is Not Enough:}\\[6pt]
+  \LARGE\textbf{Formalising Security Invariant Violations}\\[6pt]
+  \LARGE\textbf{in Distributed RBAC Systems}
+}
+
+\author[1]{Utkarsh Deepak Batham}
+\affil[1]{%
+  B.Tech.\ Computer Science Engineering (Cloud Technology \& Information Security),
+  ITM Vocational University, Gujarat, India.\\
+  \texttt{udaydeepak1928@gmail.com}\quad
+  \url{https://github.com/UTKARSH698}
+}
+\date{May 2026 \quad \normalfont\itshape Preprint --- not peer reviewed}
+
+\maketitle
+\thispagestyle{fancy}
+
+% ── Abstract ─────────────────────────────────────────────────────
+\begin{abstract}
+Distributed cloud applications enforce security policies at the granularity of
+individual services. This creates a structural gap: a system in which every
+component satisfies its local security policy can still violate system-level
+security invariants under concurrent operation. We formalise this gap using
+\textbf{AgriFuture India}---a distributed agricultural marketplace with
+\JWT{}-based authentication, role-based access control (\RBAC{}), and
+multi-service transaction coordination---and propose a verification-oriented
+architecture to close it.
+
+We model the system as a state-transition system and define three security
+invariants: \emph{Role-Permission Separation} (\RPS{}), \emph{Transaction
+Atomicity Under Revocation} (\TAR{}), and \emph{API Gateway Policy Consistency}
+(\APC{}). Each is violated by the original architecture under specific
+concurrency conditions; we provide step-by-step violation traces for all three.
+We propose architectural fixes---a centralised Policy Decision Point and atomic
+revocation propagation---and verify, via a breadth-first model checker
+implementing \tlaplus{}-equivalent semantics, that the fixed specification
+satisfies all invariants across the \emph{complete} reachable state space
+(4,928~distinct states, fully explored in 0.72\,s). The verification process
+produced an unanticipated finding: \TAR{} preservation requires
+\emph{atomic} revocation propagation---\texttt{RevokeToken} must cancel pending
+orders in the same transition step; deferring compensation to the
+order-confirmation boundary leaves a reachable, exploitable intermediate
+state. This finding was not anticipated by the original engineering argument.
+\looseness=-1 We connect all three invariants to open problems in Cloud Security Posture
+Management (\CSPM{}) and argue that application-layer policy consistency
+verification is the natural extension of infrastructure-level \CSPM{}.
+\end{abstract}
+
+\smallskip\noindent
+\textbf{Keywords:} security invariants, distributed systems, RBAC, formal verification, TLA+, cloud security posture management, policy consistency, token revocation, idempotency
+
+\bigskip
+
+% ═════════════════════════════════════════════════════════════════
+\section{Introduction}
+\label{sec:intro}
+
+Cloud-native systems distribute security enforcement across independently
+deployed services. Each service validates tokens, enforces role permissions,
+and logs access decisions in isolation. This decomposition is operationally
+necessary but \emph{formally dangerous}: no standard mechanism guarantees
+that a security property stated at the system level is preserved by the
+composition of component-level policies. Concurrency---simultaneous token
+revocations, role mutations, and in-flight transactions---creates interleavings
+in which every component acts correctly on its local view of state while the
+global state drifts into violation.
+
+\textbf{The central problem.} Let $S = S_1 \,\|\, \cdots \,\|\, S_n$ be a
+distributed system in which each $S_i$ enforces local security policy $P_i$,
+and let $\Phi$ be a set of system-level security invariants. The question is:
+\[
+  \bigl(\forall i:\; S_i \models P_i\bigr)
+  \;\stackrel{?}{\Longrightarrow}\;
+  S \models \Phi.
+\]
+The answer is, in general, \emph{no}. This paper demonstrates three concrete
+counterexample classes in a real deployed system and derives architectural
+conditions under which the implication holds.
+
+\subsection*{System under study}
+
+AgriFuture India is a multi-tenant agricultural marketplace built on AWS
+(Node.js, \JWT{}, \RBAC{}, PostgreSQL) coordinating farmers, buyers, logistics
+providers, and administrators across five independently deployed services.
+Three classes of violation were identified during development:
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=4pt]
+  \item Concurrent order submissions that satisfy all per-service \RBAC{} checks
+    but collectively over-reserve inventory---a global inconsistency no individual
+    service's policy forbids.
+  \item Token revocation events that do not propagate atomically, creating a
+    window during which a revoked principal can confirm an in-flight
+    transaction.
+  \item Role demotions at the Identity layer not synchronously reflected at the
+    API Gateway's policy cache, permitting a demoted administrator to retain
+    effective elevated access for up to one cache TTL (300\,s).
+\end{enumerate}
+These are structural consequences of enforcing security locally in a system
+with global security requirements---not bugs correctable by patching individual
+services.
+
+\subsection*{Contributions}
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=4pt]
+  \item A formal state-transition model of a distributed \RBAC{} and transaction
+    system (\S\ref{sec:model}--\ref{sec:spec}).
+  \item Three formally specified security invariants with step-by-step
+    concurrency violation traces (\S\ref{sec:invariants}).
+  \item Architectural fixes with invariant preservation arguments
+    (\S\ref{sec:fixes}).
+  \item A \tlaplus{}-equivalent BFS model checker verifying Spec\_Fixed across
+    all 4,928 reachable states, plus an unanticipated finding that \TAR{}
+    requires atomic revocation (\S\ref{sec:verification}).
+  \item A connection between our invariants and open problems in \CSPM{}
+    (\S\ref{sec:cspm}).
+\end{enumerate}
+
+% ═════════════════════════════════════════════════════════════════
+\section{Background}
+\label{sec:background}
+
+\textbf{Distributed systems and safety.}
+Local correctness does not imply global correctness in concurrent distributed
+settings~\cite{lamport1979construct,ban1989logic}. The CAP
+theorem~\cite{gilbert2002brewer} establishes that security state---token
+validity, role assignments, permission caches---is distributed data subject to
+the same consistency-availability trade-offs as application data. A system
+favouring availability under partition may serve stale security state; the
+consequence is not a data inconsistency but an \emph{authorisation
+inconsistency}.
+
+\textbf{RBAC in multi-layer cloud architectures.}
+Sandhu et al.~\cite{sandhu1996rbac} introduced \RBAC{} as a principled
+decoupling of permissions from identity. Cloud-native deployments implement
+\RBAC{} at multiple independent layers (identity provider, API gateway,
+individual services). When these layers are independently administered, a role
+mutation at one layer may not be reflected at others for an indeterminate
+propagation delay. This \emph{multi-layer \RBAC{} problem} is structurally
+distinct from classical \RBAC{} consistency~\cite{sandhu1996rbac}, which
+assumes a synchronously consistent policy store.
+
+\textbf{Formal verification.}
+\tlaplus{}~\cite{lamport2002specifying} models systems as state sequences; the
+TLC model checker verifies safety invariants by exhaustive state-space
+exploration over finite instantiations. Formal methods have been applied to
+authentication protocols~\cite{ban1989logic}, distributed
+databases~\cite{newcombe2015aws}, cloud storage~\cite{bornholt2021using}, and
+access-control policies~\cite{fisler2005verification}. We apply formal modelling
+to the intersection: security property preservation \emph{under concurrent
+service composition}.
+
+\textbf{Cloud Security Posture Management.}
+\CSPM{} tools~\cite{batham2025cspm} continuously verify infrastructure-level
+security posture (IAM configurations, S3 ACLs, network security groups) against
+policy specifications such as the CIS Benchmark. They operate at the
+infrastructure layer and do not verify that service composition preserves
+application-level security invariants at runtime. Formalising that gap is a
+primary contribution of this paper.
+
+% ═════════════════════════════════════════════════════════════════
+\section{System Model}
+\label{sec:model}
+
+\subsection{Architecture}
+
+AgriFuture comprises five independently deployed services:
+\textit{Identity} (JWT issuance and revocation; role assignments);
+\textit{Order} (transaction orchestration via SAGA pattern);
+\textit{Inventory} (stock management; reservation and release endpoints);
+\textit{API Gateway} (external request routing; \RBAC{} enforcement via
+policy cache, TTL~300\,s);
+\textit{Notification} (asynchronous order alerts via SQS).
+Order$\to$Inventory and Order$\to$Payment calls are synchronous REST;
+Order$\to$Notification is asynchronous. Services share no in-process state.
+
+\subsection{State}
+
+Let system state $\sigma \in \Sigma$ be the tuple:
+\[
+  \sigma = \bigl\langle\,
+    \underbrace{\mathit{Roles}}_{\mathit{Users}\to\wp(\mathit{RL})},\;
+    \underbrace{\mathit{Sessions}}_{\mathit{Users}\to\{\mathit{token},\mathit{revoked}\}},\;
+    \underbrace{\mathit{Orders}}_{\subseteq\, U\times\mathit{SKU}\times\mathbb{N}\times\mathit{St}},\;
+    \underbrace{\mathit{Inventory}}_{\mathit{SKU}\to\mathbb{N}},\;
+    \underbrace{\mathit{PolicyCache}}_{\mathit{Svc}\to(\mathit{Users}\to\wp(A\times R))}
+  \,\bigr\rangle
+\]
+where $\mathit{RL}$ is the set of role labels, $\mathit{St} =
+\{\text{pending},\text{confirmed},\text{failed}\}$, $A$ is actions, and $R$ is
+resources. A \emph{safety invariant} $\Phi$ is a predicate over $\Sigma$; the
+system satisfies $\Phi$ iff $\Phi(\sigma_i)$ holds for every reachable
+$\sigma_i$.
+
+\subsection{Roles and permissions}
+
+The system defines four roles.
+$\pf{R} \triangleq \bigcup_{r \in R}\mathit{permissions}(r)$ denotes the set
+of $(action, resource)$ pairs granted by role set $R$.
+ADMIN is a strict superset of all other roles by permission scope; BUYER and
+FARMER have overlapping but incomparable permission sets (each holds permissions
+the other does not); LOGISTICS is orthogonal (order-status write only on
+assigned orders).
+
+\subsection{Key transitions}
+
+\medskip
+\begin{tabular}{@{}l@{\quad}l}
+$\textsc{PlaceOrder}(u, sk, q)$ &
+  \textbf{PRE:} $\neg\mathit{rev}(u)\;\wedge\;\text{BUYER}\in\mathit{Roles}[u]\;\wedge\;\mathit{Inv}[sk]\ge q$ \\
+ & \textbf{EFF:} $\mathit{Inv}'[sk]=\mathit{Inv}[sk]-q$;\;
+   $\mathit{Orders}'=\mathit{Orders}\cup\{\langle u,sk,q,\text{pending}\rangle\}$ \\[5pt]
+$\textsc{RevokeToken}(u)$ &
+  \textbf{EFF (buggy):} $\mathit{Sessions}'[u].\mathit{revoked}=\top$
+  \quad [pending orders \emph{not} cancelled] \\[5pt]
+$\textsc{AssignRole}(a,u,r)$ &
+  \textbf{PRE:} $\text{ADMIN}\in\mathit{Roles}[a]$ \\
+ & \textbf{EFF:} $\mathit{Roles}'[u]=\mathit{Roles}[u]\cup\{r\}$
+   \quad [$\mathit{PolicyCache}$ unchanged] \\[5pt]
+$\textsc{RevokeRole}(a,u,r)$ &
+  \textbf{PRE:} $\text{ADMIN}\in\mathit{Roles}[a]\;\wedge\;r\in\mathit{Roles}[u]$ \\
+ & \textbf{EFF (buggy):} $\mathit{Roles}'[u]=\mathit{Roles}[u]\setminus\{r\}$
+   \quad [$\mathit{PolicyCache}$ unchanged --- \RPS{}/\APC{} violation source]
+\end{tabular}
+
+% ═════════════════════════════════════════════════════════════════
+\section{Formal Specification}
+\label{sec:spec}
+
+We present a \tlaplus{}-style specification using pseudo-formal notation that
+maps directly to \tlaplus{} syntax. A machine-checkable Python implementation
+is provided as supplementary material~\cite{batham2026checker}.
+
+\begin{lstlisting}[caption={\tlaplus{}-style module: key transitions}]
+PlaceOrder(u, sku, qty) ==
+  /\ ~sessions[u].revoked  /\ BUYER in roles[u]  /\ inventory[sku] >= qty
+  /\ inventory' = [inventory EXCEPT ![sku] = @ - qty]
+  /\ orders' = orders union {[user|->u, sku|->sku, qty|->qty,
+                               status|->"pending"]}
+  /\ UNCHANGED <<users, roles, sessions, policyCache>>
+
+(*\textit{Buggy:}*)
+RevokeToken_Buggy(u) ==
+  /\ ~sessions[u].revoked
+  /\ sessions' = [sessions EXCEPT ![u].revoked = TRUE]
+  /\ UNCHANGED <<roles, orders, inventory, policyCache>>   (*\% pending orders persist*)
+
+ConfirmOrder_Buggy(o) ==
+  /\ o.status = "pending"
+  /\ orders' = [orders EXCEPT ![o].status = "confirmed"]  (*\% no revocation re-check*)
+
+(*\textit{Fixed:}*)
+RevokeToken_Fixed(u) ==
+  /\ ~sessions[u].revoked
+  /\ LET pending == {o in orders : o.user = u /\ o.status = "pending"}
+     IN /\ sessions'  = [sessions EXCEPT ![u].revoked = TRUE]
+        /\ orders'    = (orders \ pending)
+                      union {[o EXCEPT !.status = "failed"] : o in pending}
+        /\ inventory' = [inventory EXCEPT    (*\% atomic compensation*)
+                           ![o.sku] = @ + o.qty : o in pending]
+  /\ UNCHANGED <<users, roles, policyCache>>
+
+ConfirmOrder_Fixed(o) ==
+  /\ o.status = "pending"
+  /\ IF sessions[o.user].revoked
+     THEN /\ orders'    = [orders EXCEPT ![o].status = "failed"]
+          /\ inventory' = [inventory EXCEPT ![o.sku] = @ + o.qty]
+     ELSE orders' = [orders EXCEPT ![o].status = "confirmed"]
+
+(*\textit{Buggy:}*)
+RevokeRole_Buggy(a, u, r) ==
+  /\ ADMIN in roles[a]  /\ r in roles[u]
+  /\ roles' = [roles EXCEPT ![u] = @ \ {r}]
+  /\ UNCHANGED <<sessions, orders, inventory, policyCache>>  (*\% cache stale*)
+
+(*\textit{Fixed:}*)
+RevokeRole_Fixed(a, u, r) ==
+  /\ ADMIN in roles[a]  /\ r in roles[u]
+  /\ roles'       = [roles EXCEPT ![u] = @ \ {r}]
+  /\ policyCache' = [s in Services |->                       (*\% atomic invalidation*)
+                       [policyCache[s] EXCEPT ![u] =
+                          PolicyFromRoles(roles'[u])]]
+  /\ UNCHANGED <<sessions, orders, inventory>>
+\end{lstlisting}
+
+% ═════════════════════════════════════════════════════════════════
+\section{Security Invariants and Violation Traces}
+\label{sec:invariants}
+
+\begin{invariant}[\textbf{\RPS{}} --- Role-Permission Separation]
+\label{inv:rps}
+At no reachable state does the Gateway's cached authorisation for a user grant
+permissions that the user's current authoritative role assignment does not:
+\[
+  \RPS \;\triangleq\; \forall\, s \in \mathit{Services},\; u \in \mathit{Users}:\quad
+  \pc{s}[u] \;\subseteq\; \pf{\mathit{Roles}[u]}.
+\]
+We index the cache by \emph{user} rather than role label: a per-role entry
+$\mathit{cache}[s][r]\subseteq\mathit{permissions}(r)$ holds trivially because
+$\mathit{permissions}$ is a static map, whereas the authorisation decision a
+Gateway actually makes is over a user's \emph{effective} permission set, which
+changes as roles are assigned and revoked. A violation occurs when the cache
+reflects permissions for a role that has been revoked from a user but the
+mutation has not yet propagated to the Gateway.
+\end{invariant}
+
+\begin{tracebox}{Violation trace --- \RPS{} (Gateway cache staleness)}
+sigma0: roles[u] = {BUYER}, policyCache[gw][u] = permissions({BUYER})
+                                              = {write/Orders\_own,...}
+
+  AssignRole(admin, u, FARMER)
+    roles'[u] = {BUYER, FARMER};  policyCache UNCHANGED  [stale]
+
+  RevokeRole(admin, u, BUYER)
+    roles'[u] = {FARMER};         policyCache UNCHANGED  [stale]
+
+  u sends: action=write, resource=Orders\_own
+    Gateway checks stale cache (still grants BUYER perms) -> PERMITS
+    Authoritative: FARMER lacks write/Orders\_own
+
+==> RPS: policyCache[gw][u] not a subset of permissions(Roles[u]={FARMER})
+\end{tracebox}
+
+\begin{invariant}[\textbf{\TAR{}} --- Transaction Atomicity Under Revocation]
+\label{inv:tar}
+No pending order exists for a revoked user:
+\[
+  \TAR \;\triangleq\; \forall\, o \in \mathit{Orders}:\quad
+  o.\mathit{status} = \text{pending}
+  \;\Rightarrow\;
+  \neg\,\mathit{Sessions}[o.\mathit{user}].\mathit{revoked}.
+\]
+\emph{Remark.} A confirmed order predating revocation is legitimate; \TAR{}
+targets in-flight orders whose effects have not yet reached a terminal state.
+This formulation was refined during model checking (Finding~\ref{find:atomic}).
+\end{invariant}
+
+\begin{tracebox}{Violation trace --- \TAR{} --- revocation race (two concurrent threads)}
+sigma0: sessions[u].revoked = FALSE, inventory[SKU-A] = 10
+
+  Thread 1 (Order Svc), t=0:  PlaceOrder(u, SKU-A, 3)
+    PRE sessions[u].revoked = FALSE  [satisfied]
+    inventory[SKU-A] <- 7  (reservation)
+    order o1 = {status: pending}
+
+  Thread 2 (Identity Svc), t=1:  RevokeToken\_Buggy(u)
+    sessions[u].revoked <- TRUE
+    [o1 persists --- Order Svc not notified]
+
+  Thread 1 (Order Svc), t=2:  ConfirmOrder\_Buggy(o1)
+    [no revocation re-check]
+    o1.status <- confirmed
+
+  Final state:
+    sessions[u].revoked = TRUE     [revoked]
+    o1.status           = confirmed [confirmed post-revocation]
+    inventory[SKU-A]    = 7         [reservation not restored]
+
+==> TAR violated: revocation did not roll back the in-flight transaction
+\end{tracebox}
+
+\begin{invariant}[\textbf{\APC{}} --- API Gateway Policy Consistency]
+\label{inv:apc}
+The Gateway cache must never grant more permissions than the current
+authoritative assignment. It may be stricter but never more permissive:
+\[
+  \APC \;\triangleq\; \forall\, s \in \mathit{Services},\; u \in \mathit{Users}:\quad
+  \pc{s}[u] \;\subseteq\; \pf{\mathit{Roles}[u]}.
+\]
+\APC{} is violated by role \emph{downgrade} (a role is removed from a user
+but the cache is not updated); \RPS{} is violated by role \emph{revoke} (a
+user's role set changes, making the cached entry inconsistent). Both share the
+same formal definition but arise from distinct transitions and require distinct
+fixes; we state them separately for clarity.
+\end{invariant}
+
+\begin{tracebox}{Violation trace --- \APC{} --- role downgrade (deferred cache sync)}
+sigma0: roles[u] = {ADMIN}, policyCache[gw][u] = permissions({ADMIN})
+                                              = full admin permissions
+
+  DemoteUser(admin, u):  roles'[u] = {BUYER}   (RevokeRole ADMIN, AssignRole BUYER)
+    policyCache NOT updated  [300 s TTL]
+
+  u sends: action=delete, resource=Users
+    Gateway checks stale cache (still grants ADMIN perms) -> PERMITS
+    Authoritative roles[u] = {BUYER}: delete/Users not granted
+
+==> APC violated: demoted administrator retains effective admin access
+\end{tracebox}
+
+% ═════════════════════════════════════════════════════════════════
+\section{Proposed Fixes}
+\label{sec:fixes}
+
+\subsection{Centralised Policy Decision Point (fixes \RPS{} and \APC{})}
+
+Replace the Gateway's independent policy cache with a synchronous query to a
+Policy Decision Point (\PDP{}) at every authorisation decision:
+\begin{align*}
+  \textsc{Authorise}(u,\mathit{act},\mathit{res})
+    &\;\triangleq\;
+    \PDP.\textsc{Eval}(u,\mathit{act},\mathit{res})
+    \;\wedge\; \neg\,\mathit{Sessions}[u].\mathit{revoked} \\
+  \PDP.\textsc{Eval}(u,\mathit{act},\mathit{res})
+    &\;\triangleq\;
+    (\mathit{act},\mathit{res}) \in \pf{\mathit{Roles}[u]}
+\end{align*}
+Eliminating the independent cache makes \RPS{} and \APC{} hold by
+construction: the enforcement decision at every step equals
+$\pf{\mathit{Roles}[u]}$, which is the authoritative policy by definition.
+The Gateway holds no independent state on which a stale entry can form.
+A write-invalidated sidecar cache preserves low latency: role mutations
+trigger synchronous invalidation; subsequent reads serve the post-mutation
+consistent value.
+
+\subsection{Atomic revocation propagation (fixes \TAR{})}
+
+\textsc{RevokeToken\_Fixed} cancels all pending orders for the revoked user
+in the same atomic step, restoring reserved inventory:
+\begin{lstlisting}
+RevokeToken_Fixed(u) ==
+  /\ ~sessions[u].revoked
+  /\ LET pending == {o in orders : o.user = u /\ o.status = "pending"}
+     IN /\ sessions'  = [sessions EXCEPT ![u].revoked = TRUE]
+        /\ orders'    = (orders \ pending)
+                      union {[o EXCEPT !.status = "failed"] : o in pending}
+        /\ inventory' = [inventory EXCEPT
+                           ![o.sku] = @ + o.qty : o in pending]
+  /\ UNCHANGED <<users, roles, policyCache>>
+\end{lstlisting}
+Atomicity is essential. Placing the revocation check inside
+\textsc{ConfirmOrder} instead leaves a reachable state
+$(\mathit{revoked}=\top \;\wedge\; \exists\,o:\,o.\mathit{status}=\text{pending})$
+from which a subsequent \textsc{ConfirmOrder} confirms without compensation,
+violating \TAR{}. This was discovered by the model checker
+(Finding~\ref{find:atomic}).
+
+\subsection{Invariant preservation}
+
+\begin{theorem}[Invariant preservation under Spec\_Fixed]
+\label{thm:preservation}
+Under Spec\_Fixed, $\RPS{} \wedge \TAR{} \wedge \APC{}$ holds in every
+reachable state.
+\end{theorem}
+
+\noindent\textit{Argument sketch.}
+\RPS{}: \textsc{Authorise} queries the \PDP{} on every decision; no caching
+layer can carry stale permissions across a role mutation.
+\TAR{}: \textsc{RevokeToken\_Fixed} cancels all pending orders atomically;
+no state satisfying $(\mathit{revoked}=\top \;\wedge\; o.\mathit{status}=\text{pending})$
+is reachable.
+\APC{}: the Gateway holds no independent policy cache; enforcement is defined
+as $\pf{\mathit{Roles}[u]}$ at every step, making the APC condition true by
+definition.
+Verification across the finite state space is provided in
+\S\ref{sec:verification}.\hfill$\square$
+
+% ═════════════════════════════════════════════════════════════════
+\section{Verification}
+\label{sec:verification}
+
+\subsection{Model checker}
+
+We implemented a BFS state-space explorer in Python~\cite{batham2026checker}
+implementing identical semantics to TLC~\cite{lamport2002specifying}: every
+reachable state is enqueued exactly once; all invariants are checked at every
+dequeued state. The implementation is approximately 330 lines and provided in
+full as supplementary material. The checker is not TLC---it does not parse \tlaplus{}
+syntax---but it implements the same exploration strategy and produces equivalent
+pass/fail results for safety properties over finite models.
+
+\textbf{Model constants} (finite instantiation):
+$\mathit{Users}=\{u_0,u_1\}$,
+$\mathit{Roles}=\{\text{ADMIN},\text{BUYER},\text{FARMER}\}$,
+$\mathit{SKUs}=\{\text{sku\_A}\}$,
+$\mathit{InitStock}=2$, $\mathit{MaxQty}=1$.
+These bounds suffice to reproduce all three violation traces from
+\S\ref{sec:invariants}.
+
+\subsection{Results}
+
+\begin{table}[t]
+\centering
+\caption{Model checking results. Both runs explored the
+\emph{complete} reachable state space (no bound exceeded).
+Wall time on a standard laptop; reproducible via \texttt{python3 tlc\_agrifuture\_final.py}.}
+\label{tab:tlc}
+\smallskip
+\begin{tabular}{lrrrl}
+\toprule
+Specification & States & Distinct & Time & Result \\
+\midrule
+Spec\_Buggy & 188,160 & 188,160 & 32\,s & \RPS{}, \TAR{}, \APC{} all violated \\
+Spec\_Fixed & 4,928 & 4,928 & 0.72\,s & \textbf{No violation --- all invariants hold} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Spec\_Fixed satisfies TypeInv $\wedge$ \RPS{} $\wedge$ \TAR{} $\wedge$
+\APC{} across all 4,928~reachable states. Spec\_Buggy violates all three
+security invariants: the \TAR{} counterexample is the interleaving
+$\textsc{PlaceOrder}(u) \to \textsc{RevokeToken\_Buggy}(u) \to
+\textsc{ConfirmOrder\_Buggy}(o)$; the \RPS{}/\APC{} counterexamples are the
+cache-staleness sequences $\textsc{AssignRole}(u,\text{FARMER}) \to
+\textsc{RevokeRole}(u,\text{BUYER})$ and $\textsc{RevokeRole}(u,\text{ADMIN})$
+respectively (\S\ref{sec:invariants}).
+Notably, Spec\_Buggy's reachable state space ($188{,}160$) is far larger than
+Spec\_Fixed's ($4{,}928$): under the fix the gateway cache is a deterministic
+function of the role assignment and collapses, whereas the buggy design admits
+an explosion of independent stale-cache configurations. The defect does not
+merely permit unsafe states---it enlarges the reachable space that any
+informal argument would need to cover.
+
+\subsection{Unanticipated finding}
+
+\begin{finding}
+\label{find:atomic}
+\TAR{} preservation requires \textsc{RevokeToken} to cancel pending orders
+atomically in the same transition step. A fix that checks revocation only
+inside \textsc{ConfirmOrder} is insufficient: the checker finds a reachable
+state $(\mathit{revoked}=\top \;\wedge\; o.\mathit{status}=\text{pending})$
+from which \textsc{ConfirmOrder\_Buggy} confirms the order without compensation.
+\end{finding}
+
+This finding was absent from the original architectural argument of
+\S\ref{sec:fixes}; it emerged from the checker surfacing the intermediate
+state as reachable under the deferred-compensation design. The fix
+(\textsc{RevokeToken\_Fixed}) strengthens the \textsc{RevokeToken} transition
+to include compensation atomically. Finding~\ref{find:atomic} illustrates the
+core value of exhaustive state-space exploration over engineering argument:
+the checker considers \emph{all} interleavings, including those an informal
+argument may overlook.
+
+% ═════════════════════════════════════════════════════════════════
+\section{Connection to \CSPM{}}
+\label{sec:cspm}
+
+The three invariants generalise structurally beyond AgriFuture and connect
+to open problems in infrastructure-level security tooling.
+
+\textbf{\RPS{} and \APC{}} generalise the principle that IAM policies at
+each layer of a cloud stack must not, under composition, permit actions the
+authoritative policy forbids. Infrastructure-level \CSPM{} tools address this
+at the configuration layer; they do not verify that the runtime composition
+of service-level policies preserves this property. The gap is precisely
+\RPS{}/\APC{} at the application layer.
+
+\textbf{\TAR{}} generalises the requirement that security state changes
+(revocation, permission removal, key rotation) propagate with the same atomicity
+guarantees as data transactions. \TAR{} is to revocation events what two-phase
+commit is to data transactions: a guarantee that either all effects of a
+session are consistently visible, or none are. No current \CSPM{} tooling
+verifies this property.
+
+\textbf{\APC{}} is an instance of the \emph{confused
+deputy}~\cite{hardy1988confused} at the distributed-systems level: the Gateway
+acts as a deputy whose authority is not revoked atomically when the principal's
+role changes. The classical confused deputy operates within a single process;
+we show the same failure mode re-emerges under distributed policy caching.
+
+The formal-completeness question in infrastructure \CSPM{}---whether a
+remediation policy is safe under concurrent misconfigurations~\cite{batham2025cspm}---reappears here as \TAR{}: whether a compensation policy correctly handles concurrent revocation and transaction events. Both are instances of the same open problem: specifying and verifying that a distributed reactive policy is complete. This connection motivates extending \CSPM{}-style continuous monitoring to application-layer invariant verification, unified under a declarative policy specification framework.
+
+% ═════════════════════════════════════════════════════════════════
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Formal methods for distributed systems.}
+Newcombe et al.~\cite{newcombe2015aws} applied \tlaplus{} to data-consistency
+protocols at Amazon; Bornholt et al.~\cite{bornholt2021using} applied it to
+cloud storage correctness. Both address data-consistency invariants. We apply
+the same methodology to \emph{security-policy} invariants---a distinct problem
+where violations have authorisation rather than data-integrity consequences.
+
+\textbf{Access-control policy verification.}
+Fisler et al.~\cite{fisler2005verification} verify \RBAC{} policies by model
+checking, assuming a single synchronously consistent policy store. Our
+contribution relaxes this assumption: we study \RBAC{} under multi-layer
+propagation delays, independently administered layers, and concurrent role
+mutations---the conditions that characterise production cloud-native
+deployments. Crampton and Loizou~\cite{crampton2006reasoning} address
+distributed \RBAC{} delegation and role hierarchies but do not model
+cache-staleness or atomic-revocation failure modes.
+
+\textbf{Token revocation.}
+RFC~7009~\cite{lodderstedt2013rfc7009} specifies OAuth~2.0 token revocation
+but defines only \emph{what} should happen, not how to guarantee atomicity
+across in-flight transactions the token has already authorised. \TAR{} provides
+a formal specification for that guarantee.
+
+\textbf{The confused deputy.}
+Hardy~\cite{hardy1988confused} identified the confused deputy in capability
+systems. We show the same failure mode re-emerges under distributed policy
+caching---the Gateway acts as a deputy whose authority is not revoked
+atomically when the principal's role changes. The mechanism differs (TTL-based
+caching versus capability confusion), but the structural problem is identical.
+
+% ═════════════════════════════════════════════════════════════════
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Latency trade-off (\PDP{}).}
+Eliminating the Gateway's policy cache adds one synchronous \PDP{} round-trip
+per authorisation ($\approx$1--5\,ms for co-located services). A
+write-invalidated sidecar cache mitigates this: role mutations trigger
+synchronous invalidation; subsequent reads are cached. Characterising \PDP{}
+throughput and tail latency under high request rates is future work.
+
+\textbf{Idempotency obligation.}
+Atomic revocation compensation requires compensating transactions to be
+idempotent: applying them twice must produce the same effect as applying them
+once. This is a correctness obligation distinct from the \TAR{} invariant
+check and must be verified separately (e.g., by showing that inventory
+restoration is guarded against double-application).
+
+\textbf{Scope of verification.}
+The model checker explored the complete state space under the stated finite
+bounds. States reachable with more users, SKUs, or higher order quantities are
+not verified; the preservation arguments in \S\ref{sec:fixes} are required to
+generalise beyond the checked bound. We ran a second check at three users, two SKUs, and MaxQty=2.
+After exploring 200,000~states (574,232 distinct, limit reached at 58\,s),
+no invariant violation was found. The exploration is incomplete---the full
+state space at this bound is larger---but no counterexample was encountered
+in an exhaustive prefix of the reachable states. A parametric proof
+generalising to arbitrary model constants is identified as future work.
+
+\textbf{Liveness.}
+All three invariants are safety properties. The liveness property---that a
+revoked user's pending orders are \emph{eventually} cancelled---is not verified
+here. This requires reasoning about scheduling fairness and is outside the
+scope of a finite-model safety check.
+
+% ═════════════════════════════════════════════════════════════════
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have shown that local \RBAC{} correctness does not imply global security
+invariant preservation in distributed cloud systems. Three invariants---\RPS{},
+\TAR{}, and \APC{}---characterise the gap; each is violated by the original
+architecture under specific, reproducible concurrency conditions. The fixed
+architecture satisfies all three across the complete finite reachable state
+space. The verification process surfaced an unanticipated requirement: \TAR{}
+demands \emph{atomic} revocation propagation, not deferred compensation---a
+finding that was not present in the original engineering argument and that
+tightens the architectural fix specification in a non-trivial way.
+
+The methodological lesson generalises: engineering arguments about distributed
+security fixes are necessary but not sufficient. Model checking---even at finite
+bounds---reveals interleaving scenarios that architectural reasoning misses.
+The three invariants we define apply to any distributed system enforcing \RBAC{}
+across independently administered layers; the connection to \CSPM{} identifies
+application-layer policy consistency verification as a natural and currently
+unaddressed extension of infrastructure-level posture management.
+
+\bigskip\noindent
+\textbf{Supplementary materials.}
+Model checker source (\texttt{tlc\_agrifuture\_final.py}), \tlaplus{}-style
+module, and complete model-checking output are available at
+\url{https://github.com/UTKARSH698/security-invariants-rbac}.
+
+\medskip\noindent
+\textbf{Acknowledgements.}
+This work was carried out independently by the author. The concurrent-order
+race condition observed while building the author's own AgriFuture marketplace
+prototype is what motivated formalising the problem.
+
+% ═════════════════════════════════════════════════════════════════
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}
