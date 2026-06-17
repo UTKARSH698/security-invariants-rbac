@@ -17,8 +17,8 @@ date-released: "2026-05-09"
 repository-code: "https://github.com/UTKARSH698/security-invariants-rbac"
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.20099386
-    description: "Zenodo preprint (v1)"
+    value: 10.5281/zenodo.20686317
+    description: "Zenodo preprint (latest version)"
 preferred-citation:
   type: article
   title: "When Local Correctness Is Not Enough: Formalising Security Invariant Violations in Distributed RBAC Systems"
@@ -26,6 +26,6 @@ preferred-citation:
     - family-names: Batham
       given-names: Utkarsh Deepak
   year: 2026
-  doi: 10.5281/zenodo.20099386
+  doi: 10.5281/zenodo.20686317
   publisher:
     name: Zenodo

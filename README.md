@@ -3,7 +3,8 @@
 **Formal specification, violation traces, and a TLC-equivalent model checker for three
 security invariants that hold per-service but break under cross-service concurrency.**
 
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20099386-blue)](https://doi.org/10.5281/zenodo.20099386)
+[![verify](https://github.com/UTKARSH698/security-invariants-rbac/actions/workflows/verify.yml/badge.svg)](https://github.com/UTKARSH698/security-invariants-rbac/actions/workflows/verify.yml)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20686317-blue)](https://doi.org/10.5281/zenodo.20686317)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Verified](https://img.shields.io/badge/Spec__Fixed-4%2C928%20states%20%E2%80%94%20clean-success)](output/verification_log.txt)
 
@@ -11,7 +12,7 @@ Supplementary material for:
 
 > Batham, U. (2026). *When Local Correctness Is Not Enough: Formalising Security
 > Invariant Violations in Distributed RBAC Systems.* Zenodo.
-> doi:[10.5281/zenodo.20099386](https://doi.org/10.5281/zenodo.20099386)
+> doi:[10.5281/zenodo.20686317](https://doi.org/10.5281/zenodo.20686317)
 
 ---
 
@@ -29,6 +30,11 @@ Expected result (complete state-space exploration, no bound exceeded):
 | `Spec_Fixed` |   4,928 | **No violation — all invariants hold** |
 
 The full captured run is in [`output/verification_log.txt`](output/verification_log.txt).
+
+This is not a claim you have to take on trust: the [`verify`](.github/workflows/verify.yml)
+GitHub Actions workflow runs the checker on every push and **fails the build unless the run
+reports 188,160 violating states for `Spec_Buggy` and 4,928 clean states for `Spec_Fixed`**.
+The badge at the top reflects the latest run.
 
 ---
 
@@ -101,4 +107,4 @@ security-invariants-rbac/
 ## Citing
 
 See [`CITATION.cff`](CITATION.cff), or cite the Zenodo record
-[10.5281/zenodo.20099386](https://doi.org/10.5281/zenodo.20099386).
+[10.5281/zenodo.20686317](https://doi.org/10.5281/zenodo.20686317).
