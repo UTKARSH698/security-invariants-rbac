@@ -1,0 +1,27 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  model-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run TLC-equivalent model checker
+        run: python checker/tlc_agrifuture_final.py | tee run.log
+
+      - name: Assert the claimed results reproduce
+        run: |
+          grep -q "Spec_Buggy : VIOLATIONS FOUND | 188,160 states" run.log
+          grep -q "Spec_Fixed : NO VIOLATIONS | 4,928 states" run.log
+          echo "Reproduction verified: buggy = 188,160 states (all invariants violated), fixed = 4,928 states (clean)."
